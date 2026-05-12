@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Markah Pelajar</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            sekolah: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e3a8a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-sekolah-50 to-blue-100 flex items-center justify-center p-4">
+
+  <!-- Toast Notifikasi -->
+  <div
+    id="toast"
+    class="fixed top-4 right-4 z-50 hidden px-5 py-3 rounded-xl shadow-xl text-white font-semibold text-sm max-w-sm"
+  ></div>
+
+  <!-- Kad Utama -->
+  <div class="w-full max-w-xl bg-white rounded-3xl shadow-2xl p-6 md:p-8">
+    
+    <!-- Tajuk -->
+    <div class="text-center mb-8">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-sekolah-600 text-white flex items-center justify-center text-3xl shadow-lg">
+        📘
+      </div>
+      <h1 class="text-3xl md:text-4xl font-bold text-sekolah-700">
+        Sistem Markah Pelajar
+      </h1>
+      <p class="mt-2 text-gray-500 text-base md:text-lg">
+        Masukkan markah pelajar ke Google Sheets
+      </p>
+    </div>
+
+    <!-- Borang -->
+    <form id="markahForm" class="space-y-5">
+
+      <!-- Nama Pelajar -->
+      <div>
+        <label for="nama" class="block mb-2 text-lg font-semibold text-gray-700">
+          Nama Pelajar
+        </label>
+        <input
+          type="text"
+          id="nama"
+          required
+          placeholder="Contoh: Ali Bin Abu"
+          class="w-full px-4 py-3 text-lg border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-100 focus:border-sekolah-500"
+        />
+      </div>
+
+      <!-- Subjek -->
+      <div>
+        <label for="subjek" class="block mb-2 text-lg font-semibold text-gray-700">
+          Subjek
+        </label>
+        <select
+          id="subjek"
+          class="w-full px-4 py-3 text-lg border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-100 focus:border-sekolah-500"
+        >
+          <option>Bahasa Melayu</option>
+          <option>Bahasa Inggeris</option>
+          <option>Matematik</option>
+          <option>Sains</option>
+          <option>Sejarah</option>
+        </select>
+      </div>
+
+      <!-- Markah -->
+      <div>
+        <label for="markah" class="block mb-2 text-lg font-semibold text-gray-700">
+          Markah (0 - 100)
+        </label>
+        <input
+          type="number"
+          id="markah"
+          min="0"
+          max="100"
+          required
+          placeholder="Contoh: 85"
+          class="w-full px-4 py-3 text-lg border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-100 focus:border-sekolah-500"
+        />
+      </div>
+
+      <!-- Butang Submit -->
+      <button
+        type="submit"
+        id="submitBtn"
+        class="w-full bg-sekolah-600 hover:bg-sekolah-700 text-white text-lg font-bold py-3.5 rounded-xl shadow-lg transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        Simpan Markah
+      </button>
+    </form>
+  </div>
+
+  <script>
+    // ==========================================
+    // TUKAR URL DI BAWAH DENGAN URL WEB APP ANDA
+    // ==========================================
+    const APPS_SCRIPT_URL =
+      'https://script.google.com/macros/s/AKfycbxfjoGYTdd2I7w65pFalh1rckXlE3AGNOPHtEYcgPZYdMlVS2riuO7kg01XLvajpnnD/exec';
+
+    // Elemen DOM
+    const form = document.getElementById('markahForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const toast = document.getElementById('toast');
+
+    /**
+     * Paparkan notifikasi toast
+     * @param {string} message
+     * @param {'success'|'error'} type
+     */
+    function showToast(message, type = 'success') {
+      toast.className =
+        'fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-xl text-white font-semibold text-sm max-w-sm';
+
+      if (type === 'success') {
+        toast.classList.add('bg-green-600');
+      } else {
+        toast.classList.add('bg-red-600');
+      }
+
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+
+      // Sembunyikan selepas 4 saat
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 4000);
+    }
+
+    /**
+     * Kawal keadaan loading butang
+     * @param {boolean} isLoading
+     */
+    function setLoading(isLoading) {
+      submitBtn.disabled = isLoading;
+      submitBtn.textContent = isLoading
+        ? 'Menyimpan...'
+        : 'Simpan Markah';
+    }
+
+    /**
+     * Submit borang
+     */
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      // Ambil nilai input
+      const nama = document.getElementById('nama').value.trim();
+      const subjek = document.getElementById('subjek').value;
+      const markah = document.getElementById('markah').value;
+
+      // Validasi ringkas
+      if (!nama) {
+        showToast('Sila masukkan nama pelajar.', 'error');
+        return;
+      }
+
+      if (markah === '' || Number(markah) < 0 || Number(markah) > 100) {
+        showToast('Markah mesti antara 0 hingga 100.', 'error');
+        return;
+      }
+
+      // Data yang akan dihantar ke Apps Script
+      const payload = {
+        nama: nama,
+        subjek: subjek,
+        markah: markah
+      };
+
+      // Aktifkan loading
+      setLoading(true);
+
+      // Hantar data menggunakan fetch
+      // Content-Type text/plain digunakan untuk elak CORS preflight
+      fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(payload)
+      })
+        .then(function (res) {
+          return res.json();
+        })
+        .then(function (data) {
+          setLoading(false);
+
+          if (data.status === 'ok') {
+            // Papar notifikasi berjaya
+            showToast('Markah berjaya disimpan.', 'success');
+
+            // Reset borang
+            form.reset();
+
+            // Fokus semula ke input nama
+            document.getElementById('nama').focus();
+          } else {
+            // Papar ralat daripada server
+            showToast(
+              data.message || 'Gagal menyimpan data.',
+              'error'
+            );
+          }
+        })
+        .catch(function (err) {
+          setLoading(false);
+
+          // Papar ralat umum
+          showToast(
+            err.message || 'Ralat rangkaian.',
+            'error'
+          );
+        });
+    });
+  </script>
+</body>
+</html>
